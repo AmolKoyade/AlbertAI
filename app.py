@@ -275,7 +275,7 @@ def is_image_request(prompt: str, groq_client) -> bool:
                 }
             ],
             temperature=0,
-            max_tokens=10,
+            max_tokens=80,
         )
         answer = (resp.choices[0].message.content or "").strip().upper()
         # Some models may include punctuation/newlines; be permissive.

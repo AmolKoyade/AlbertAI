@@ -1,7 +1,7 @@
 ﻿# Albert AI (Streamlit + Groq)
 
 A simple Streamlit AI assistant with:
-- Chat (Groq Llama 3.3 70B)
+- Chat (Groq GPT-OSS 120B)
 - Web search context (DuckDuckGo)
 - File upload support (PDF, DOCX, images)
 - Image generation (Hugging Face / Stable Horde / Pollinations fallbacks)

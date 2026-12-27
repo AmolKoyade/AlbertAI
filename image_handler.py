@@ -22,10 +22,10 @@ def _enhance_prompt(raw_prompt: str, client) -> str:
     )
     try:
         resp = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[{"role": "user", "content": enhance_cmd}],
             temperature=0.4,
-            max_tokens=70,
+            max_tokens=200,
         )
         enhanced = (resp.choices[0].message.content or "").strip().strip('"')
         return enhanced or raw_prompt
