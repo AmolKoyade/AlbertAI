@@ -374,6 +374,11 @@ def run_prompt(prompt: str, upload=None, attachment_note: str = ""):
 
     st.session_state.messages.append(assistant_msg)
 
+    # Images are one-shot: clear after answering so normal follow-up chat uses
+    # the text model instead of repeatedly re-sending the image to vision.
+    if upload is not None and (upload.name or "").lower().endswith((".jpg", ".jpeg", ".png")):
+        st.session_state.active_upload = None
+
 
 # ---------------------------------------------------------------------------
 # TOP BAR
