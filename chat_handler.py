@@ -2,16 +2,28 @@ import streamlit as st
 
 from utils import extract_text, encode_image, get_web_context, is_image_upload
 
-# Number of recent text messages (excluding current prompt) sent to the model.
-API_CONTEXT_LIMIT = 10
+# Keep enough history for long conversations (Groq models support 131K tokens).
+API_CONTEXT_LIMIT = 80
+MAX_HISTORY_CHARS = 80000
+ERROR_PLACEHOLDER = "Sorry, I ran into an issue. Please try again."
 TEXT_MODEL = "openai/gpt-oss-120b"
 # Groq retired meta-llama/llama-4-scout-17b-16e-instruct on 2026-07-17.
 # qwen/qwen3.8-27b is Groq's current multimodal (vision + text) model.
 VISION_MODELS = ["qwen/qwen3.8-27b", "qwen/qwen3.6-27b"]
+SYSTEM_PROMPT = {
+    "role": "system",
+    "content": (
+        "You are Albert AI, a helpful assistant. You receive the conversation "
+        "history with each request. When the user asks about something they said "
+        "earlier in this chat (such as their first question), answer from the "
+        "actual history and quote or refer to their earlier message accurately. "
+        "If it is genuinely not in the provided history, say so."
+    ),
+}
 
 
-def _build_text_history(messages: list[dict], limit: int) -> list[dict]:
-    """Return the last `limit` plain-text chat messages for model context."""
+def _build_text_history(messages: list[dict], limit: int = API_CONTEXT_LIMIT) -> list[dict]:
+    """Return up to `limit` plain-text chat messages for model context."""
     cleaned = []
     for msg in messages:
         role = msg.get("role")
@@ -20,12 +32,22 @@ def _build_text_history(messages: list[dict], limit: int) -> list[dict]:
             continue
         if not isinstance(content, str):
             continue
-        if not content.strip():
+        content = content.strip()
+        if not content or content == ERROR_PLACEHOLDER:
             continue
         if msg.get("kind") == "image" and not content:
             continue
         cleaned.append({"role": role, "content": content})
-    return cleaned[-limit:]
+
+    cleaned = cleaned[-limit:]
+
+    # Safety trim for unusually long histories; normally never hit with 80 messages.
+    total_chars = sum(len(m["content"]) for m in cleaned)
+    while len(cleaned) > 2 and total_chars > MAX_HISTORY_CHARS:
+        removed = cleaned.pop(0)
+        total_chars -= len(removed["content"])
+
+    return [SYSTEM_PROMPT] + cleaned
 
 
 def _is_model_not_found(error: Exception) -> bool:
@@ -132,8 +154,10 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
     user_message = f"Question: {prompt}"
     if file_txt:
         user_message = (
-            "Use ONLY the attached document below to answer. "
-            "If the answer is not in the document, say so clearly.\n\n"
+            "Use the attached document below (and the conversation history when "
+            "the user asks about earlier messages) to answer. "
+            "For questions about the document's contents, use ONLY the document "
+            "and say clearly if the answer is not in it.\n\n"
             f"Attached document ({getattr(uploaded_file, 'name', 'file')}):\n"
             f"{file_txt}\n\n"
             f"{user_message}"
