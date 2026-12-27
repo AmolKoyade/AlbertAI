@@ -35,7 +35,7 @@ streamlit run app.py
 ```
 
 ## Using documents
-1. Upload a PDF, DOCX, CSV, XML, JSON, TXT, or MD file in the sidebar.
+1. Click **Attach Document** in the top action bar, then choose a PDF, DOCX, CSV, XML, JSON, TXT, or MD file (or an image).
 2. Click **Summarize Document** for a summary, or just ask any question about the file (e.g. "What are the main findings?").
 3. The uploaded file stays active for the session until you remove it or click **New Chat**.
 

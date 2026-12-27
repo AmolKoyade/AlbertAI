@@ -1,4 +1,4 @@
-﻿import streamlit as st
+import streamlit as st
 from utils import extract_text, encode_image, get_web_context
 
 # Number of recent text messages (excluding current prompt) sent to the model.
