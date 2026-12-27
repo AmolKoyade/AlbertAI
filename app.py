@@ -51,7 +51,18 @@ html, body,
 #MainMenu, footer, header,
 [data-testid="stToolbar"],
 [data-testid="stDecoration"],
-[data-testid="stStatusWidget"] { display: none !important; }
+[data-testid="stStatusWidget"],
+[data-testid="stHeader"],
+[data-testid="stAppDeployButton"],
+.stAppDeployButton { display: none !important; }
+
+/* Best-effort hide for Streamlit Cloud floating badge/profile (may vary by Streamlit version) */
+div[class*="viewerBadge"],
+a[class*="viewerBadge"],
+section[class*="viewerBadge"],
+button[title*="Profile"],
+button[aria-label*="Profile"],
+[data-testid*="profile"] { display: none !important; }
 
 [data-testid="stSidebarCollapsedControl"] {
     background: var(--bg3) !important;
@@ -485,3 +496,4 @@ if prompt := st.chat_input("Ask Albert anything..."):
             assistant_msg = {"role": "assistant", "content": full_response}
 
     st.session_state.messages.append(assistant_msg)
+
