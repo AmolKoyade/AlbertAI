@@ -1,0 +1,13 @@
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "dark"
+primaryColor = "#4d9fff"
+backgroundColor = "#0b1120"
+secondaryBackgroundColor = "#162038"
+textColor = "#e2eaf5"
+font = "sans serif"
+
+[server]
+enableXsrfProtection = true

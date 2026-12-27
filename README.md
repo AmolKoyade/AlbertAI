@@ -15,6 +15,7 @@ No login is required.
 ```bash
 pip install -r requirements.txt
 ```
+Requires Streamlit >= 1.50 for the attachment button inside the chat input.
 
 ### 2. Add your API key
 Create `.streamlit/secrets.toml` (or copy from `.streamlit/secrets.example.toml`):
@@ -35,9 +36,9 @@ streamlit run app.py
 ```
 
 ## Using documents
-1. Click **Attach Document** in the top action bar, then choose a PDF, DOCX, CSV, XML, JSON, TXT, or MD file (or an image).
-2. Click **Summarize Document** for a summary, or just ask any question about the file (e.g. "What are the main findings?").
-3. The uploaded file stays active for the session until you remove it or click **New Chat**.
+1. Tap the **paperclip** inside the chat input and choose a PDF, DOCX, CSV, XML, JSON, TXT, MD, or image file.
+2. Send with a question (e.g. "What are the main findings?") — or send with no text to auto-summarize.
+3. You can also click **Summarize** on the active file chip, and the file stays active for follow-up questions until you click **Remove file** or **New Chat**.
 
 ## Notes
 - Image generation uses free/community providers and may occasionally be slow or unavailable.
