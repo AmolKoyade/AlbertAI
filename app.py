@@ -263,7 +263,7 @@ def is_image_request(prompt: str, groq_client) -> bool:
     """Classify whether the user is asking to generate an image."""
     try:
         resp = groq_client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[
                 {
                     "role": "user",
@@ -275,10 +275,11 @@ def is_image_request(prompt: str, groq_client) -> bool:
                 }
             ],
             temperature=0,
-            max_tokens=5,
+            max_tokens=10,
         )
         answer = (resp.choices[0].message.content or "").strip().upper()
-        return answer == "IMAGE"
+        # Some models may include punctuation/newlines; be permissive.
+        return "IMAGE" in answer and "TEXT" not in answer
     except Exception:
         fallback = [
             "draw",
@@ -365,7 +366,7 @@ with st.sidebar:
                     border:1px solid rgba(77,159,255,0.12);
                     border-radius:9px;padding:10px 12px;margin-top:14px;">
             <div style="font-size:11px;color:rgba(168,184,208,0.35);margin-bottom:2px;">Model</div>
-            <div style="font-size:13px;font-weight:500;color:#a8b8d0;">Groq Llama 3.3 70B</div>
+            <div style="font-size:13px;font-weight:500;color:#a8b8d0;">Groq GPT-OSS 120B</div>
             <div style="font-size:11px;color:rgba(168,184,208,0.35);margin-top:6px;">Vision: Llama 4 Scout (when image uploaded)</div>
         </div>
         """,

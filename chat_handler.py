@@ -69,7 +69,7 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
         if web_info:
             user_message = f"Web context:\n{web_info}\n\n{user_message}"
         api_history.append({"role": "user", "content": user_message})
-        model = "llama-3.3-70b-versatile"
+        model = "openai/gpt-oss-120b"
 
     # --- Stream response ---
     resp_placeholder = st.empty()
