@@ -331,7 +331,12 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    # Keep the active uploaded file across "Summarize document" reruns.
+    if "active_upload" not in st.session_state:
+        st.session_state.active_upload = None
+
     if st.button("New Chat", use_container_width=True):
+        st.session_state.active_upload = None
         st.session_state.messages = []
         st.rerun()
 
@@ -346,8 +351,9 @@ with st.sidebar:
 
     uploaded_file = st.file_uploader(
         "Upload",
-        type=["pdf", "docx", "jpg", "jpeg", "png"],
+        type=["pdf", "docx", "csv", "xml", "json", "txt", "md", "jpg", "jpeg", "png"],
         label_visibility="collapsed",
+        key="doc_uploader",
     )
     if uploaded_file:
         ext = uploaded_file.name.rsplit(".", 1)[-1].upper() if "." in uploaded_file.name else "FILE"
@@ -370,6 +376,21 @@ with st.sidebar:
             """,
             unsafe_allow_html=True,
         )
+
+    # Keep uploaded file for follow-up questions even after a rerun.
+    if uploaded_file is not None:
+        st.session_state.active_upload = uploaded_file
+    active_upload = st.session_state.active_upload
+
+    if active_upload is not None:
+        name_low = (active_upload.name or "").lower()
+        is_image_file = name_low.endswith((".jpg", ".jpeg", ".png"))
+        if not is_image_file and st.button("Summarize Document", use_container_width=True):
+            st.session_state.pending_prompt = (
+                "Summarize the attached document. Give the key points, main findings, "
+                "and any important numbers or dates in clear bullet points."
+            )
+            st.rerun()
 
     st.markdown(
         """
@@ -469,8 +490,11 @@ for msg in st.session_state.messages:
         else:
             st.markdown(msg.get("content", ""))
 
-# Chat input
-if prompt := st.chat_input("Ask Albert anything..."):
+# Chat input (also handles the "Summarize Document" button via pending_prompt)
+pending = st.session_state.pop("pending_prompt", None)
+prompt = pending or st.chat_input("Ask Albert anything...")
+
+if prompt:
     user_msg = {"role": "user", "content": prompt}
     st.session_state.messages.append(user_msg)
 
@@ -492,8 +516,13 @@ if prompt := st.chat_input("Ask Albert anything..."):
             else:
                 assistant_msg = {"role": "assistant", "content": str(result)}
         else:
-            full_response = handle_text_chat(prompt, client, uploaded_file, st.session_state.messages)
+            full_response = handle_text_chat(prompt, client, active_upload, st.session_state.messages)
             assistant_msg = {"role": "assistant", "content": full_response}
 
     st.session_state.messages.append(assistant_msg)
+
+
+
+
+
 

@@ -17,9 +17,7 @@ def _build_text_history(messages: list[dict], limit: int) -> list[dict]:
             continue
         if not content.strip():
             continue
-        # Skip image marker/content noise from assistant image responses in context.
         if msg.get("kind") == "image":
-            # Keep a short text note if present.
             if content:
                 cleaned.append({"role": role, "content": content})
             continue
@@ -32,14 +30,20 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
 
     # --- File processing ---
     if uploaded_file is not None:
-        if getattr(uploaded_file, "type", "").startswith("image"):
+        file_type = (getattr(uploaded_file, "type", "") or "").lower()
+        file_name = (getattr(uploaded_file, "name", "") or "").lower()
+        if file_type.startswith("image") or file_name.endswith((".jpg", ".jpeg", ".png")):
             is_img = True
             b64_img = encode_image(uploaded_file)
         else:
             file_txt = extract_text(uploaded_file)
 
-    with st.status("Researching...", expanded=False):
-        web_info = get_web_context(prompt)
+    # Skip web search when summarizing/answering strictly about an attached document.
+    if file_txt:
+        web_info = ""
+    else:
+        with st.status("Researching...", expanded=False):
+            web_info = get_web_context(prompt)
 
     # Use history excluding the just-appended current user message (app appends before calling).
     prior_messages = messages[:-1] if messages else []
@@ -65,7 +69,19 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
     else:
         user_message = f"Question: {prompt}"
         if file_txt:
-            user_message = f"File content:\n{file_txt}\n\n{user_message}"
+            user_message = (
+                "Use ONLY the attached document below to answer. "
+                "If the answer is not in the document, say so clearly.\n\n"
+                f"Attached document ({getattr(uploaded_file, 'name', 'file')}):\n"
+                f"{file_txt}\n\n"
+                f"{user_message}"
+            )
+        elif uploaded_file is not None and not file_txt:
+            # Unsupported document or unreadable PDF/image: explain instead of ignoring it.
+            user_message = (
+                f"The user attached '{getattr(uploaded_file, 'name', 'a file')}' "
+                f"but no text could be extracted from it.\n\n{user_message}"
+            )
         if web_info:
             user_message = f"Web context:\n{web_info}\n\n{user_message}"
         api_history.append({"role": "user", "content": user_message})

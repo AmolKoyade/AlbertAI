@@ -3,7 +3,8 @@
 A simple Streamlit AI assistant with:
 - Chat (Groq GPT-OSS 120B)
 - Web search context (DuckDuckGo)
-- File upload support (PDF, DOCX, images)
+- Document upload + summarization + Q&A (PDF, DOCX, CSV, XML, JSON, TXT, MD)
+- Image upload/vision (JPG, JPEG, PNG)
 - Image generation (Hugging Face / Stable Horde / Pollinations fallbacks)
 
 No login is required.
@@ -33,10 +34,15 @@ You can also set environment variables instead:
 streamlit run app.py
 ```
 
+## Using documents
+1. Upload a PDF, DOCX, CSV, XML, JSON, TXT, or MD file in the sidebar.
+2. Click **Summarize Document** for a summary, or just ask any question about the file (e.g. "What are the main findings?").
+3. The uploaded file stays active for the session until you remove it or click **New Chat**.
+
 ## Notes
 - Image generation uses free/community providers and may occasionally be slow or unavailable.
 - If image generation fails often, add an `HF_TOKEN`.
-- Uploaded files are processed in-memory for the current session.
+- Uploaded files are processed in-memory for the current session (up to 10 MB).
 
 ## Deploy
 - **Railway / Render:** set `GROQ_API_KEY` (and optional `HF_TOKEN`) in environment variables.

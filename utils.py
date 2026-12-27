@@ -1,5 +1,8 @@
 ﻿import base64
+import csv
 import io
+import json
+import xml.etree.ElementTree as ET
 
 import docx
 import streamlit as st
@@ -9,6 +12,7 @@ from duckduckgo_search import DDGS
 
 MAX_FILE_SIZE_MB = 10
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
+MAX_DOC_CHARS = 30000
 
 
 def _check_file_size(uploaded_file) -> bool:
@@ -19,7 +23,6 @@ def _check_file_size(uploaded_file) -> bool:
         file_size = uploaded_file.tell()
         uploaded_file.seek(current)
     except Exception:
-        # If we can't measure, let the normal read path handle it.
         return True
 
     if file_size > MAX_FILE_SIZE_BYTES:
@@ -32,27 +35,96 @@ def _check_file_size(uploaded_file) -> bool:
 
 
 def extract_text(uploaded_file) -> str:
-    """Extract plain text from an uploaded PDF or DOCX file."""
+    """Extract text from PDF, DOCX, CSV, XML, JSON, TXT, or MD files."""
     text = ""
     if not uploaded_file or not hasattr(uploaded_file, "type"):
         return text
     if not _check_file_size(uploaded_file):
         return text
 
+    name = (uploaded_file.name or "").lower()
+    mime = (uploaded_file.type or "").lower()
+
     try:
-        if uploaded_file.type == "application/pdf":
+        if mime == "application/pdf" or name.endswith(".pdf"):
             reader = PdfReader(uploaded_file)
+            parts = []
             for page in reader.pages:
                 page_text = page.extract_text()
                 if page_text:
-                    text += page_text + "\n"
-        elif "wordprocessingml.document" in (uploaded_file.type or ""):
+                    parts.append(page_text)
+            text = "\n".join(parts)
+
+        elif "wordprocessingml.document" in mime or name.endswith(".docx"):
             doc = docx.Document(uploaded_file)
-            text = "\n".join(para.text for para in doc.paragraphs)
+            parts = [para.text for para in doc.paragraphs]
+            # Also include table text so DOCX tables aren't missed.
+            for table in doc.tables:
+                for row in table.rows:
+                    parts.append(" | ".join(cell.text.strip() for cell in row.cells))
+            text = "\n".join(parts)
+
+        elif mime == "text/csv" or name.endswith(".csv"):
+            raw = uploaded_file.read()
+            try:
+                decoded = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                decoded = raw.decode("latin-1", errors="replace")
+            reader = csv.reader(io.StringIO(decoded))
+            rows = []
+            for index, row in enumerate(reader):
+                if index >= 500:
+                    rows.append("... (truncated: showing first 500 rows)")
+                    break
+                rows.append(", ".join(cell.strip() for cell in row))
+            text = "\n".join(rows)
+
+        elif mime in ("application/xml", "text/xml") or name.endswith(".xml"):
+            raw = uploaded_file.read()
+            try:
+                decoded = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                decoded = raw.decode("latin-1", errors="replace")
+            root = ET.fromstring(decoded)
+            parts = []
+            for elem in root.iter():
+                if elem.text and elem.text.strip():
+                    label = elem.tag.split("}")[-1]
+                    parts.append(f"{label}: {elem.text.strip()}")
+            text = "\n".join(parts)
+
+        elif mime == "application/json" or name.endswith(".json"):
+            raw = uploaded_file.read()
+            try:
+                decoded = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                decoded = raw.decode("latin-1", errors="replace")
+            parsed = json.loads(decoded)
+            text = json.dumps(parsed, indent=2, ensure_ascii=False)
+
+        elif mime.startswith("text/") or name.endswith((".txt", ".md", ".log")):
+            raw = uploaded_file.read()
+            try:
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                text = raw.decode("latin-1", errors="replace")
+
+        else:
+            st.warning(f"Unsupported document type: {uploaded_file.name}")
+            return ""
+    except ET.ParseError as e:
+        st.warning(f"Could not parse XML file: {e}")
+        return ""
+    except json.JSONDecodeError as e:
+        st.warning(f"Could not parse JSON file: {e}")
+        return ""
     except Exception as e:
         st.warning(f"Could not read file: {e}")
         return ""
 
+    # Trim very large documents before sending to the model.
+    if len(text) > MAX_DOC_CHARS:
+        text = text[:MAX_DOC_CHARS] + "\n\n... (document truncated for length)"
     return text.strip()
 
 
@@ -82,7 +154,6 @@ def get_web_context(query: str) -> str:
         return ""
     try:
         with DDGS() as ddgs:
-            # ddgs.text() returns an iterator of dicts with keys like title/body/href.
             results = ddgs.text(str(query), max_results=3)
             snippets = []
             for r in results:
