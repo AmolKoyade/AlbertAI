@@ -10,7 +10,7 @@ from PIL import Image
 from PyPDF2 import PdfReader
 from duckduckgo_search import DDGS
 
-MAX_FILE_SIZE_MB = 10
+MAX_FILE_SIZE_MB = 20
 MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024
 MAX_DOC_CHARS = 30000
 
@@ -126,6 +126,18 @@ def extract_text(uploaded_file) -> str:
     if len(text) > MAX_DOC_CHARS:
         text = text[:MAX_DOC_CHARS] + "\n\n... (document truncated for length)"
     return text.strip()
+
+
+IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff")
+
+
+def is_image_upload(uploaded_file) -> bool:
+    """Return True if the uploaded file is an image we can send to vision."""
+    if uploaded_file is None:
+        return False
+    mime = (getattr(uploaded_file, "type", "") or "").lower()
+    name = (getattr(uploaded_file, "name", "") or "").lower()
+    return mime.startswith("image/") or name.endswith(IMAGE_EXTENSIONS)
 
 
 def encode_image(uploaded_file):

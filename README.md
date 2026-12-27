@@ -36,14 +36,14 @@ streamlit run app.py
 ```
 
 ## Using documents
-1. Tap the **paperclip** inside the chat input and choose a PDF, DOCX, CSV, XML, JSON, TXT, MD, or image file.
+1. Tap the **paperclip** inside the chat input and choose a file (any file type can be selected; PDF, DOCX, CSV, XML, JSON, TXT, MD, JPG, PNG, WEBP, BMP, GIF are parsed).
 2. Send with a question (e.g. "What are the main findings?") — or send with no text to auto-summarize.
 3. You can also click **Summarize** on the active file chip, and the file stays active for follow-up questions until you click **Remove file** or **New Chat**.
 
 ## Notes
 - Image generation uses free/community providers and may occasionally be slow or unavailable.
 - If image generation fails often, add an `HF_TOKEN`.
-- Uploaded files are processed in-memory for the current session (up to 10 MB).
+- Uploaded files are processed in-memory for the current session (up to 20 MB).
 
 ## Deploy
 - **Railway / Render:** set `GROQ_API_KEY` (and optional `HF_TOKEN`) in environment variables.

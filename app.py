@@ -5,6 +5,7 @@ import streamlit as st
 from chat_handler import handle_text_chat
 from config import setup_client
 from image_handler import handle_image_generation
+from utils import is_image_upload
 
 st.set_page_config(
     page_title="Albert AI",
@@ -297,18 +298,25 @@ for key, default in {
     "messages": [],
     "active_upload": None,
     "pending_prompt": None,
+    "input_gen": 0,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = default
 
-ALLOWED_FILE_TYPES = [
-    "pdf", "docx", "csv", "xml", "json", "txt", "md", "jpg", "jpeg", "png",
-]
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+# Clear any leftover image from an older session/code so it cannot be reused
+# on unrelated follow-up messages.
+if (
+    is_image_upload(st.session_state.active_upload)
+    and st.session_state.messages
+):
+    st.session_state.active_upload = None
+
+MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 SUMMARY_PROMPT = (
     "Summarize the attached document. Give the key points, main findings, "
     "and any important numbers or dates in clear bullet points."
 )
+IMAGE_PROMPT = "What's in this image? Describe it in detail."
 
 
 def is_image_request(prompt: str, groq_client) -> bool:
@@ -376,7 +384,7 @@ def run_prompt(prompt: str, upload=None, attachment_note: str = ""):
 
     # Images are one-shot: clear after answering so normal follow-up chat uses
     # the text model instead of repeatedly re-sending the image to vision.
-    if upload is not None and (upload.name or "").lower().endswith((".jpg", ".jpeg", ".png")):
+    if is_image_upload(upload):
         st.session_state.active_upload = None
 
 
@@ -409,6 +417,7 @@ with top_right:
         st.session_state.messages = []
         st.session_state.active_upload = None
         st.session_state.pending_prompt = None
+        st.session_state.input_gen += 1  # remount chat input to clear its file state
         st.rerun()
 
 # ---------------------------------------------------------------------------
@@ -424,7 +433,7 @@ if active_upload is not None:
     )
     size_kb = round((active_upload.size or 0) / 1024)
     size_str = f"{size_kb} KB" if size_kb < 1024 else f"{round(size_kb / 1024, 1)} MB"
-    is_image_file = (active_upload.name or "").lower().endswith((".jpg", ".jpeg", ".png"))
+    is_image_file = is_image_upload(active_upload)
 
     st.markdown(
         f"""
@@ -454,6 +463,7 @@ if active_upload is not None:
     with chip_right:
         if st.button("Remove file", use_container_width=True, key="remove_upload"):
             st.session_state.active_upload = None
+            st.session_state.input_gen += 1  # remount chat input to clear its file state
             st.rerun()
 
 # ---------------------------------------------------------------------------
@@ -519,13 +529,16 @@ for msg in st.session_state.messages:
 pending = st.session_state.pop("pending_prompt", None)
 if pending:
     run_prompt(pending, st.session_state.active_upload)
+    st.session_state.input_gen += 1
+    st.rerun()
 else:
+    # Dynamic key remounts the widget so a submitted/removed file is never left
+    # stuck in Streamlit's internal chat-input file state.
     chat_value = st.chat_input(
         "Ask Albert anything...",
         accept_file=True,
-        file_type=ALLOWED_FILE_TYPES,
         max_upload_size=MAX_UPLOAD_BYTES,
-        key="albert_chat_input",
+        key=f"albert_chat_input_{st.session_state.input_gen}",
     )
     if chat_value:
         prompt_text = getattr(chat_value, "text", "") or ""
@@ -536,13 +549,16 @@ else:
         )
         if new_upload is not None:
             st.session_state.active_upload = new_upload
-            active_upload = new_upload
 
         note = ""
         if new_upload is not None:
             note = f"📎 *{html.escape(new_upload.name or 'attachment')}*"
             if not prompt_text.strip():
-                prompt_text = SUMMARY_PROMPT
+                prompt_text = (
+                    IMAGE_PROMPT if is_image_upload(new_upload) else SUMMARY_PROMPT
+                )
 
         if prompt_text.strip():
             run_prompt(prompt_text.strip(), st.session_state.active_upload, note)
+            st.session_state.input_gen += 1
+            st.rerun()

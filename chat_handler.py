@@ -1,6 +1,6 @@
 import streamlit as st
 
-from utils import extract_text, encode_image, get_web_context
+from utils import extract_text, encode_image, get_web_context, is_image_upload
 
 # Number of recent text messages (excluding current prompt) sent to the model.
 API_CONTEXT_LIMIT = 10
@@ -67,9 +67,7 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
 
     # --- File processing ---
     if uploaded_file is not None:
-        file_type = (getattr(uploaded_file, "type", "") or "").lower()
-        file_name = (getattr(uploaded_file, "name", "") or "").lower()
-        if file_type.startswith("image") or file_name.endswith((".jpg", ".jpeg", ".png")):
+        if is_image_upload(uploaded_file):
             is_img = True
             b64_img = encode_image(uploaded_file)
         else:
