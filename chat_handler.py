@@ -1,11 +1,30 @@
-import streamlit as st
+﻿import streamlit as st
 from utils import extract_text, encode_image, get_web_context
 
-# ---------------------------------------------------------------------------
-# st.session_state.messages  → stores ALL messages, never trimmed (full UI history)
-# api_history                → only last API_CONTEXT_LIMIT clean messages sent to Groq
-# ---------------------------------------------------------------------------
+# Number of recent text messages (excluding current prompt) sent to the model.
 API_CONTEXT_LIMIT = 10
+
+
+def _build_text_history(messages: list[dict], limit: int) -> list[dict]:
+    """Return the last `limit` plain-text chat messages for model context."""
+    cleaned = []
+    for msg in messages:
+        role = msg.get("role")
+        content = msg.get("content")
+        if role not in {"user", "assistant"}:
+            continue
+        if not isinstance(content, str):
+            continue
+        if not content.strip():
+            continue
+        # Skip image marker/content noise from assistant image responses in context.
+        if msg.get("kind") == "image":
+            # Keep a short text note if present.
+            if content:
+                cleaned.append({"role": role, "content": content})
+            continue
+        cleaned.append({"role": role, "content": content})
+    return cleaned[-limit:]
 
 
 def handle_text_chat(prompt, client, uploaded_file, messages):
@@ -13,45 +32,35 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
 
     # --- File processing ---
     if uploaded_file is not None:
-        if uploaded_file.type.startswith("image"):
+        if getattr(uploaded_file, "type", "").startswith("image"):
             is_img = True
             b64_img = encode_image(uploaded_file)
         else:
             file_txt = extract_text(uploaded_file)
 
-    with st.status("🔍 Researching...", expanded=False):
+    with st.status("Researching...", expanded=False):
         web_info = get_web_context(prompt)
 
-    # Build clean API history — skip __IMAGE__ entries and non-string content
-    api_history = [
-        {"role": m["role"], "content": m["content"]}
-        for m in messages[:-1]
-        if isinstance(m["content"], str)
-        and not m["content"].startswith("__IMAGE__")
-    ][-API_CONTEXT_LIMIT:]
+    # Use history excluding the just-appended current user message (app appends before calling).
+    prior_messages = messages[:-1] if messages else []
+    api_history = _build_text_history(prior_messages, API_CONTEXT_LIMIT)
 
     # --- Append current user message ---
     if is_img and b64_img:
-        # FIX: Groq uses OpenAI-compatible format for images — NOT Anthropic format
-        # Groq accepts: image_url with base64 data URI
-        # Groq does NOT accept: "type": "image" with "source" key (that's Claude/Anthropic)
-        api_history.append({
-            "role": "user",
-            "content": [
-                {
-                    "type": "text",
-                    "text": f"Web context: {web_info}\n\nQuestion: {prompt}" if web_info
-                            else f"Question: {prompt}"
-                },
-                {
-                    "type": "image_url",
-                    "image_url": {
-                        "url": f"data:image/jpeg;base64,{b64_img}"
-                    }
-                }
-            ]
-        })
-        # llama-4-scout supports vision on Groq
+        # Groq vision expects OpenAI-compatible image_url content parts.
+        text_part = f"Question: {prompt}"
+        if web_info:
+            text_part = f"Web context:\n{web_info}\n\n{text_part}"
+
+        api_history.append(
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": text_part},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_img}"}},
+                ],
+            }
+        )
         model = "meta-llama/llama-4-scout-17b-16e-instruct"
     else:
         user_message = f"Question: {prompt}"
@@ -71,7 +80,7 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
             model=model,
             messages=api_history,
             stream=True,
-            max_tokens=2048
+            max_tokens=2048,
         )
         full_response = ""
         for chunk in stream:
@@ -79,10 +88,11 @@ def handle_text_chat(prompt, client, uploaded_file, messages):
             if delta:
                 full_response += delta
                 resp_placeholder.markdown(full_response + "▌")
+        if not full_response.strip():
+            full_response = "I couldn't generate a response. Please try again."
         resp_placeholder.markdown(full_response)
-
     except Exception as e:
         resp_placeholder.markdown(full_response)
-        st.error(f"Error: {str(e)}")
+        st.error(f"Error: {e}")
 
     return full_response

@@ -1,40 +1,34 @@
-import os
+﻿import os
 import streamlit as st
 import groq
 
+
 def setup_client():
     """
-    Loads the Groq API key from environment variables (Railway)
-    or Streamlit Secrets (Streamlit Cloud) — works on both platforms.
+    Loads the Groq API key from environment variables or Streamlit secrets.
 
     Priority:
-      1. OS environment variable  → works on Railway, Render, any server
-      2. Streamlit secrets        → works on Streamlit Cloud
+      1. OS environment variable  (Railway / Render / local shell)
+      2. Streamlit secrets        (Streamlit Cloud / local .streamlit/secrets.toml)
     """
-    API_KEY = None
+    api_key = os.environ.get("GROQ_API_KEY")
 
-    # --- Try environment variable first (Railway) ---
-    API_KEY = os.environ.get("GROQ_API_KEY")
-
-    # --- Fall back to Streamlit secrets (Streamlit Cloud) ---
-    if not API_KEY:
+    if not api_key:
         try:
-            API_KEY = st.secrets["GROQ_API_KEY"]
+            api_key = st.secrets.get("GROQ_API_KEY", "")
         except Exception:
-            pass
+            api_key = ""
 
-    # --- If still not found, show clear error ---
-    if not API_KEY or not API_KEY.strip():
+    if not api_key or not str(api_key).strip():
         st.error(
-            "⚠️ GROQ_API_KEY not found. \n\n"
-            "**On Railway:** Go to your service → Variables → add GROQ_API_KEY \n\n"
-            "**On Streamlit Cloud:** Go to App Settings → Secrets → add GROQ_API_KEY"
+            "GROQ_API_KEY not found.\n\n"
+            "**Local/Streamlit Cloud:** add it to `.streamlit/secrets.toml` as `GROQ_API_KEY = \"...\"`.\n\n"
+            "**Railway/Render:** set `GROQ_API_KEY` in your service environment variables."
         )
         st.stop()
 
     try:
-        client = groq.Groq(api_key=API_KEY.strip())
-        return client
+        return groq.Groq(api_key=str(api_key).strip())
     except Exception as e:
-        st.error(f"⚠️ Could not initialise Groq client: {e}")
+        st.error(f"Could not initialize Groq client: {e}")
         st.stop()

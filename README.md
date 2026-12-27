@@ -1,14 +1,43 @@
-# 🚀 Universal AI Agent (Search-Enabled)
+﻿# Albert AI (Streamlit + Groq)
 
-A professional AI assistant that works on Mobile, Tablet, and Desktop. It uses real-time web search to answer questions accurately.
+A simple Streamlit AI assistant with:
+- Chat (Groq Llama 3.3 70B)
+- Web search context (DuckDuckGo)
+- File upload support (PDF, DOCX, images)
+- Image generation (Hugging Face / Stable Horde / Pollinations fallbacks)
 
-### 🌟 Features
+No login is required.
 
-- **Real-time Web Search**: Fetches the latest info from the web.
-- **Mobile Optimized**: Responsive UI for all devices.
-- **Blazing Fast**: Powered by Groq Llama 3.
+## Setup
 
-### 🛠️ How to use
+### 1. Install dependencies
+```bash
+pip install -r requirements.txt
+```
 
-1. **Get an API Key**: Go to [Groq Console](https://console.groq.com) and get a free key.
-2. **Run it**: Use the Streamlit link (once deployed) or run locally using `streamlit run app.py`.
+### 2. Add your API key
+Create `.streamlit/secrets.toml` (or copy from `.streamlit/secrets.example.toml`):
+
+```toml
+GROQ_API_KEY = "your_groq_api_key_here"
+# Optional: improves image generation reliability
+HF_TOKEN = "your_huggingface_token_here"
+```
+
+You can also set environment variables instead:
+- `GROQ_API_KEY`
+- `HF_TOKEN` (optional)
+
+### 3. Run
+```bash
+streamlit run app.py
+```
+
+## Notes
+- Image generation uses free/community providers and may occasionally be slow or unavailable.
+- If image generation fails often, add an `HF_TOKEN`.
+- Uploaded files are processed in-memory for the current session.
+
+## Deploy
+- **Railway / Render:** set `GROQ_API_KEY` (and optional `HF_TOKEN`) in environment variables.
+- **Streamlit Cloud:** add the same keys in app Secrets.
